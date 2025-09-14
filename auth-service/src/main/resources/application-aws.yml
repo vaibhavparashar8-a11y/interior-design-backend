@@ -1,0 +1,85 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  
+  profiles:
+    active: aws
+  
+  datasource:
+    url: ${AUTH_DATABASE_URL:jdbc:postgresql://interior-design-db.xxxxxxxxxx.us-east-1.rds.amazonaws.com:5432/auth_db}
+    username: ${RDS_USERNAME:interior_admin}
+    password: ${RDS_PASSWORD:SecurePassword123!}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:3}  # Limited for free tier
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
+      connection-timeout: ${DB_POOL_CONNECTION_TIMEOUT:30000}
+      idle-timeout: ${DB_POOL_IDLE_TIMEOUT:600000}
+      leak-detection-threshold: 60000
+  
+  jpa:
+    hibernate:
+      ddl-auto: update  # Use 'validate' in production
+    show-sql: false  # Disable in production
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+        connection:
+          provider_disables_autocommit: true
+        query:
+          plan_cache_max_size: 128
+          plan_parameter_metadata_max_size: 128
+  
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: 1  # Reduced for performance
+      retries: 3
+      batch-size: 16384
+    consumer:
+      group-id: auth-service-group
+      auto-offset-reset: earliest
+      enable-auto-commit: true
+      auto-commit-interval: 1000
+
+# AWS Configuration
+aws:
+  region: ${AWS_REGION:us-east-1}
+  access-key-id: ${AWS_ACCESS_KEY_ID}
+  secret-access-key: ${AWS_SECRET_ACCESS_KEY}
+
+# Security Configuration
+jwt:
+  secret: ${JWT_SECRET:your-very-secure-512-bit-secret-key-that-should-be-stored-securely-in-environment-variables-for-production-use-only-2024}
+  expiration: ${JWT_EXPIRATION:3600000}  # 1 hour
+
+# Logging Configuration (Optimized for AWS CloudWatch)
+logging:
+  level:
+    com.interiordesign: INFO
+    org.springframework.security: WARN
+    org.hibernate.SQL: ERROR
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Management endpoints for AWS health checks
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+  health:
+    db:
+      enabled: true
